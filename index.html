@@ -1,0 +1,1209 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Продажи Sky Wool</title>
+  <!-- apply saved theme before first paint, so the page does not flash -->
+  <script>
+    try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
+  <link rel="icon" type="image/png" href="assets/logo-bear.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="brandbar">
+    <div class="brandbar-inner">
+      <div class="brand"><img class="brand-logo" src="assets/logo-bear.png" alt="" width="52" height="39">Sky Wool</div>
+      <nav class="tabs" role="tablist" aria-label="Разделы">
+        <a role="tab" href="#sales" data-tab="sales" aria-selected="true">Продажи</a>
+        <a role="tab" href="#customers" data-tab="customers" aria-selected="false">Покупатели</a>
+        <a role="tab" href="#marketing" data-tab="marketing" aria-selected="false">Маркетинг</a>
+        <a role="tab" href="#social" data-tab="social" aria-selected="false">Соцсети</a>
+        <a role="tab" href="#products" data-tab="products" aria-selected="false">Товары</a>
+        <!-- shown only when the signed-in account may read the P&L (mart.finance_users) -->
+        <a role="tab" href="#pnl" data-tab="pnl" aria-selected="false" id="pnl-tab-link" hidden>ОПиУ</a>
+      </nav>
+      <button type="button" class="link logout" id="logout" hidden>Выйти</button>
+      <div class="seg theme" role="radiogroup" aria-label="Тема">
+        <button type="button" role="radio" data-theme-choice="auto" aria-checked="true">Авто</button>
+        <button type="button" role="radio" data-theme-choice="light" aria-checked="false">Светлая</button>
+        <button type="button" role="radio" data-theme-choice="dark" aria-checked="false">Темная</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="intro">
+      <div>
+        <h1 id="tab-title">Продажи</h1>
+        <p class="muted" id="freshness">Загрузка данных…</p>
+      </div>
+      <div class="filters">
+        <div class="seg periods" role="radiogroup" aria-label="Период">
+          <button type="button" role="radio" data-period="mtd" aria-checked="true">Этот месяц</button>
+          <button type="button" role="radio" data-period="prev_month" aria-checked="false">Прошлый месяц</button>
+          <button type="button" role="radio" data-period="last30" aria-checked="false">30 дней</button>
+          <button type="button" role="radio" data-period="ytd" aria-checked="false">С начала года</button>
+        </div>
+        <label class="channel-filter" id="channel-filter-wrap">Канал
+          <select id="channel-filter"><option value="">Все каналы</option></select>
+        </label>
+        <div class="range" aria-label="Свой период">
+          <label>с <input type="date" id="date-from"></label>
+          <label>по <input type="date" id="date-to"></label>
+        </div>
+      </div>
+    </section>
+
+    <p class="error" id="error" hidden></p>
+
+    <!-- shown only when the page reads Supabase and nobody is signed in -->
+    <section class="card login" id="login" hidden>
+      <h2>Вход в аналитику Sky Wool</h2>
+      <p class="muted small">Доступ только для сотрудников по приглашению.</p>
+      <form id="login-form" method="post" action="#" novalidate>
+        <label>Email <input type="email" id="login-email" name="email" autocomplete="username" inputmode="email" required></label>
+        <label>Пароль <input type="password" id="login-password" name="password" autocomplete="current-password" required></label>
+        <button type="submit" class="btn" id="login-submit">Войти</button>
+        <p class="error small" id="login-error" hidden></p>
+      </form>
+    </section>
+
+    <div class="tab-panel" id="tab-sales" data-panel="sales" role="tabpanel">
+    <nav class="seg subtabs" role="tablist" aria-label="Разделы продаж">
+      <a role="tab" href="#sales/summary" data-sub="summary" aria-selected="true">Итоги</a>
+      <a role="tab" href="#sales/pulse" data-sub="pulse" aria-selected="false">Рука на пульсе</a>
+      <a role="tab" href="#sales/funnel" data-sub="funnel" aria-selected="false">Воронка сайта</a>
+    </nav>
+
+    <div class="subpanel" data-subpanel="summary">
+    <p class="channel-note" id="sales-channel-note" hidden></p>
+    <section class="kpis" aria-live="polite">
+      <div class="hero card">
+        <div class="label">Выручка <span id="period-label"></span></div>
+        <div class="hero-value" id="kpi-revenue">—</div>
+        <div class="delta" id="kpi-revenue-delta"></div>
+        <div class="delta pending-note" id="kpi-pending" hidden></div>
+        <div class="delta wb-note" id="kpi-wb" hidden></div>
+      </div>
+      <div class="tiles">
+        <div class="tile card"><div class="label">Заказы</div><div class="value" id="kpi-orders">—</div><div class="delta" id="kpi-orders-delta"></div></div>
+        <div class="tile card"><div class="label">Средний чек</div><div class="value" id="kpi-avg">—</div><div class="delta" id="kpi-avg-delta"></div></div>
+        <div class="tile card"><div class="label">Возвраты</div><div class="value" id="kpi-returns">—</div><div class="delta" id="kpi-returns-delta"></div></div>
+        <div class="tile card"><div class="label" title="Отгрузки минус возвраты по дате документа, как отчет МоегоСклада «Прибыльность»">Финансовая выручка</div><div class="value" id="kpi-paid">—</div><div class="delta" id="kpi-paid-delta"></div></div>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Выручка по месяцам</h2>
+        <p class="muted small">Сайт: оплаченные заказы по дате заказа; Wildberries: выкупы минус возвраты. Млн ₽, последние 24 месяца · текущий месяц неполный, выделен другим оттенком</p>
+        <div class="legend" id="monthly-legend" aria-hidden="true">
+          <span><i class="key s1"></i>Сайт</span>
+          <span><i class="key s2"></i>Wildberries</span>
+        </div>
+      </div>
+      <div class="chart chart-tall" id="chart-monthly" data-label="Выручка по месяцам: сайт и Wildberries"></div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card chart-card">
+        <div class="chart-head chart-head-row">
+          <div>
+            <h2 id="daily-title">Выручка по дням</h2>
+            <p class="muted small" id="daily-sub">Выбранный период</p>
+          </div>
+          <div class="seg small-seg" role="radiogroup" aria-label="Что показать по дням">
+            <button type="button" role="radio" data-daily="paid" aria-checked="true" title="Оплаченные заказы, по дню заказа">Выручка</button>
+            <button type="button" role="radio" data-daily="shipped" aria-checked="false" title="Отгрузки минус возвраты, по дню отгрузки">Финансовая</button>
+          </div>
+        </div>
+        <div class="chart" id="chart-daily"></div>
+      </section>
+      <section class="card chart-card">
+        <div class="chart-head">
+          <h2>Средний чек по месяцам</h2>
+          <p class="muted small">Последние 24 месяца</p>
+        </div>
+        <div class="chart" id="chart-avg"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="table-head">
+        <h2>Таблица по месяцам</h2>
+        <button type="button" class="link" id="toggle-all">Показать все месяцы</button>
+      </div>
+      <div class="table-wrap">
+        <table id="monthly-table">
+          <thead>
+            <tr class="group">
+              <th></th>
+              <th colspan="4" class="grp" title="Оплаченные заказы по дню заказа">Заказы</th>
+              <th colspan="4" class="grp" title="По дню отгрузки, возвраты по дню возврата">Отгрузки</th>
+              <th class="grp" title="Все входящие платежи по дню платежа">Деньги</th>
+              <th colspan="3" class="grp" title="Отчет о реализации Wildberries, по дате операции">Wildberries</th>
+            </tr>
+            <tr>
+              <th scope="col">Месяц</th>
+              <th scope="col" title="Оплаченная сумма заказов месяца">Выручка, ₽</th>
+              <th scope="col">Заказы</th>
+              <th scope="col">Средний чек, ₽</th>
+              <th scope="col">Доставка, ₽</th>
+              <th scope="col" class="grp-start" title="Отгружено минус возвраты">Финансовая выручка, ₽</th>
+              <th scope="col">Отгружено, ₽</th>
+              <th scope="col">Возвраты, шт.</th>
+              <th scope="col">Возвраты, ₽</th>
+              <th scope="col" class="grp-start">Поступления, ₽</th>
+              <th scope="col" class="grp-start" title="Выкупы минус возвраты по цене продажи">Выручка WB, ₽</th>
+              <th scope="col" title="К перечислению за вычетом логистики, хранения и штрафов WB; без рекламы">WB перечислит, ₽</th>
+              <th scope="col" title="Выручка сайта + выручка WB">Сайт + WB, ₽</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="muted small notes">
+      <p><b>Как считаем.</b> Выручка — оплаченная сумма заказов по дате заказа (решение 25.11.2026).
+        Заказ — проведенный заказ в МоемСкладе с суммой больше нуля и оплатой; не считаются бесплатные
+        регистрации (мастер-классы, распродажи) и неоплаченные корзины. Средний чек = выручка / заказы.
+        Финансовая выручка — отгрузки минус возвраты (как отчет МоегоСклада «Прибыльность»): отгрузки по дате
+        отгрузки, возвраты по дате возврата, поэтому возврат октябрьского заказа попадает в ноябрь, если оформлен
+        в ноябре. Поступления — все входящие платежи по дате платежа. Дни считаются по времени Уфы.
+        Сравнение — с таким же по длине периодом перед выбранным (для месяцев — с теми же днями прошлого месяца).</p>
+      <p><b>Wildberries.</b> Из отчета о реализации WB (январь–декабрь 2026, загружен один раз, WB почти закрыт).
+        Выручка WB — выкупы минус возвраты по цене продажи (до скидки WB для покупателя) по дате операции.
+        «WB перечислит» — к перечислению за вычетом логистики, хранения, штрафов и удержаний WB; реклама WB
+        (около 0,5 млн ₽ за январь–июль) сюда не входит. WB не входит в заказы, средний чек, возвраты и каналы:
+        это только продажи сайта из МоегоСклада.</p>
+    </footer>
+    </div>
+
+    <div class="subpanel" data-subpanel="pulse">
+    <p class="muted small pulse-fresh" id="pulse-fresh"></p>
+    <details class="pulse-sources">
+      <summary class="muted small" id="pulse-sources-summary">Источники данных</summary>
+      <div class="table-wrap">
+        <table class="channels" id="pulse-sources">
+          <thead><tr><th scope="col">Источник</th><th scope="col">Последняя загрузка</th><th scope="col" title="Записей в последней загрузке (с небольшим перекрытием). 0 — загрузка прошла, новых событий не было">Записей в загрузке</th><th scope="col">Последнее событие</th><th scope="col">Состояние</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+
+    <!-- plan vs fact of the current month -->
+    <section class="card pulse-plan" aria-live="polite">
+      <div class="chart-head">
+        <h2 id="pulse-plan-title">План-факт месяца</h2>
+        <p class="muted small">Факт — оплаченная сумма заказов, созданных в этом месяце. Рабочие дни — по производственному календарю.</p>
+      </div>
+      <div id="pulse-plan"></div>
+    </section>
+
+    <h3 class="row-title">Сегодня <span class="muted small" id="pulse-today-label"></span></h3>
+    <section class="tiles pulse-today" id="pulse-today" aria-live="polite"></section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Менеджеры</h2>
+        <p class="muted small" id="pulse-mgr-sub">Ответственный за заказ в МоемСкладе. Заказы без ответственного — строка «Сайт / без менеджера».</p>
+      </div>
+      <div class="table-wrap">
+        <table class="channels pulse-mgr" id="pulse-mgr">
+          <thead>
+            <tr class="group">
+              <th></th>
+              <th colspan="2" class="grp">Сегодня</th>
+              <th colspan="5" class="grp" id="pulse-mgr-period">Период</th>
+              <th colspan="4" class="grp">Месяц</th>
+            </tr>
+            <tr>
+              <th scope="col">Сотрудник</th>
+              <th scope="col" class="grp-start" title="Создано заказов сегодня">Заказы</th>
+              <th scope="col" title="Сумма заказов, полностью оплаченных сегодня">Оплачено, ₽</th>
+              <th scope="col" class="grp-start">Заказы</th>
+              <th scope="col" title="Оплаченная сумма заказов, созданных в периоде">Выручка, ₽</th>
+              <th scope="col">Средний чек, ₽</th>
+              <th scope="col" title="Все платежи по заказам сотрудника за период, по дате платежа">Поступило, ₽</th>
+              <th scope="col" title="Отгрузки по заказам сотрудника за период, по дате отгрузки">Отгружено, ₽</th>
+              <th scope="col" class="grp-start" title="Оплаченная сумма заказов месяца">Выручка, ₽</th>
+              <th scope="col" class="plan-col">План, ₽</th>
+              <th scope="col" class="plan-col">% плана</th>
+              <th scope="col" title="Выручка месяца / прошедшие рабочие дни">В рабочий день, ₽</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Обращения: воронка менеджеров <span class="muted" id="pulse-req-period"></span></h2>
+        <p class="muted small" id="pulse-req-sub">Переписка из amoCRM (MAX, WhatsApp через Wazzup). Обращение — сообщение клиента после суток тишины, считается в день первого ответа сотрудника. С заказом — у сделки есть заказ за 30 дней до обращения или 7 дней после (чаще всего клиент пишет уже после заказа на сайте); «новый» — заказ появился после обращения. Время ответа считается только в рабочие часы: пн–пт с 7:00 до 16:30 по Москве (9:00–18:30 по Уфе), праздники — по производственному календарю. Нажмите на строку, чтобы увидеть обращения.</p>
+      </div>
+      <div class="pulse-handoff" id="pulse-req-strip"></div>
+      <div class="table-wrap">
+        <table class="channels pulse-req" id="pulse-req">
+          <thead>
+            <tr>
+              <th scope="col">Кто ответил первым</th>
+              <th scope="col" title="Обращения, на которые сотрудник ответил первым">Обращения</th>
+              <th scope="col" title="Медиана в рабочих минутах (пн–пт 7:00–16:30 по Москве): от первого сообщения клиента до первого ответа">Первый ответ, раб. мин</th>
+              <th scope="col" title="Обращения, по сделке которых появился заказ">С заказом</th>
+              <th scope="col" title="Из обращений с заказом — заказ появился после обращения: продажа через переписку">из них новый</th>
+              <th scope="col" title="Обращения, где хотя бы один заказ полностью оплачен">С оплатой</th>
+              <th scope="col">Оплачено, ₽</th>
+              <th scope="col" class="grp-start" title="Обращения с заказом / обращения">→ заказ</th>
+              <th scope="col" title="Обращения с оплатой / обращения с заказом">заказ → оплата</th>
+              <th scope="col" title="Обращения с оплатой / обращения">→ оплата</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="chart-head">
+          <h2>Очередь отгрузок</h2>
+          <p class="muted small">Полностью оплаченные заказы, которые еще не переданы перевозчику. Нажмите на строку — список заказов.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="channels pulse-click" id="pulse-queue">
+            <thead><tr><th scope="col">Статус</th><th scope="col">Заказов</th><th scope="col">Сумма, ₽</th><th scope="col" title="С момента полной оплаты">Дольше 2 дней</th><th scope="col">Самый старый</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="card">
+        <div class="chart-head">
+          <h2>Требует внимания</h2>
+          <p class="muted small">Нажмите на строку — список заказов.</p>
+        </div>
+        <div class="attention" id="pulse-attention"></div>
+      </section>
+    </div>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Доставка <span class="muted" id="pulse-dlv-period"></span></h2>
+        <p class="muted small" id="pulse-dlv-sub">Статусы заказов из журнала МоегоСклада и поля интеграции Ozon.</p>
+      </div>
+      <div class="tiles pulse-dlv" id="pulse-dlv"></div>
+      <div class="pulse-handoff" id="pulse-dlv-strip"></div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Логистика: кто что сделал</h2>
+        <p class="muted small" id="pulse-moves-sub">Смены статусов заказов из журнала МоегоСклада. Число — заказы, которые сотрудник перевел в статус.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="channels pulse-moves" id="pulse-moves">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Топ-5 товаров</h2>
+        <p class="muted small">Товарные строки заказов без доставки и без статусов «Отменен», «Отменен Озон», «ВОЗВРАТ», «Возврат ОЗОН», «ЧАСТИЧНЫЙ ВОЗВАТ». Товар — базовый, все цвета вместе; нажмите на товар, чтобы раскрыть цвета. Вместо количества — число заказов: у товаров разные единицы (мотки, граммы, метры), и их нельзя складывать.</p>
+      </div>
+      <div class="top-grid" id="pulse-top"></div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="table-head">
+        <div class="chart-head">
+          <h2>Остатки по цветам пряжи</h2>
+          <p class="muted small" id="pulse-colors-sub">Каждый цвет пряжи — отдельная модификация товара в МоемСкладе, поэтому остатки и продажи считаются по цветам. Остаток — «Основной склад», доступно = остаток − резерв, «хватит на» = доступно / средние продажи в день за 30 дней.</p>
+        </div>
+        <div class="seg small-seg" role="radiogroup" aria-label="Какие цвета показать">
+          <button type="button" role="radio" data-colors="low" aria-checked="true">Заканчиваются</button>
+          <button type="button" role="radio" data-colors="top" aria-checked="false">Продажи за 30 дней</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="channels" id="pulse-colors">
+          <thead><tr><th scope="col">Товар</th><th scope="col">Цвет</th><th scope="col">Продано за 30 дней</th><th scope="col">Сумма, ₽</th><th scope="col">Остаток</th><th scope="col">Резерв</th><th scope="col">Доступно</th><th scope="col">Хватит на, дн.</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="pulse-detail-card" hidden>
+      <div class="table-head">
+        <div class="chart-head">
+          <h2 id="pulse-detail-title">Заказы</h2>
+          <p class="muted small" id="pulse-detail-sub"></p>
+        </div>
+        <button type="button" class="link" id="pulse-detail-close">Скрыть</button>
+      </div>
+      <div class="table-wrap">
+        <table class="channels" id="pulse-detail">
+          <thead id="pulse-detail-head"><tr><th scope="col">Заказ</th><th scope="col">Создан</th><th scope="col">Ответственный</th><th scope="col">Статус</th><th scope="col">Сумма, ₽</th><th scope="col">Оплачено, ₽</th><th scope="col">Полная оплата</th><th scope="col">Ждет</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card pulse-plans-card">
+      <div class="table-head">
+        <div class="chart-head">
+          <h2>Планы</h2>
+          <p class="muted small" id="pulse-plans-sub">План компании и планы менеджеров на месяц. Сохраняются для всех.</p>
+        </div>
+        <label class="muted small">Месяц <select id="pulse-plans-month"></select></label>
+      </div>
+      <form id="pulse-plans-form" class="plans-form"></form>
+    </section>
+
+    <footer class="muted small notes">
+      <p><b>Рука на пульсе.</b> Источник — МойСклад: заказы, оплаты, отгрузки, статусы и ответственный. Факт плана —
+        оплаченная сумма заказов, созданных в месяце (решение 27.11.2026); рядом — отгружено по заказам месяца и деньги,
+        поступившие в месяце по дате платежа. План на дату = план × прошедшие рабочие дни (включая сегодня) / все рабочие дни.
+        Прогноз = факт до конца вчерашнего рабочего дня / завершенные рабочие дни × рабочие дни месяца.
+        Полная оплата — момент, когда связанные с заказом оплаты закрыли его сумму. Очередь отгрузок — полностью
+        оплаченные заказы в статусах до передачи перевозчику (Новый, Оплачено, Подтвержден, Согласование, Связаться
+        с клиентом, Готов к отправке, Сборка заказа, Сборка Сдэк, Привезти в офис). «Ждут оплаты» — заказы последних
+        30 дней без полной оплаты, кроме отмен и возвратов. Обновление — в будни каждый час с 9 до 19 по Уфе, в выходные в 12, 15 и 18; GitHub иногда запускает с опозданием до часа.
+        Логистика — смены статусов из журнала изменений МоегоСклада (история с 20.11.2026); «через API» — изменения
+        через интеграции и скрипты под учеткой сотрудника; «Передано перевозчику» — первый переход в «В пути к клиенту»
+        после полной оплаты. Валовая прибыль и маржа — отчет МоегоСклада «Прибыльность» за месяц; строки, где себестоимость
+        больше выручки в 3 раза и больше (ошибки себестоимости или единиц), из маржи исключены и показаны в «Требует внимания».
+        Обращения менеджеров (Wazzup) и стоимость доставки Ozon/СДЭК — после доступов.</p>
+    </footer>
+    </div>
+
+    <div class="subpanel" data-subpanel="funnel">
+    <!-- site funnel: steps in a row, conversion on the arrows (same look as the reels funnel) -->
+    <section class="card flow-card" aria-live="polite">
+      <div class="flow-head">
+        <div class="chart-head">
+          <h2>Воронка сайта <span class="muted" id="site-funnel-period"></span></h2>
+          <p class="muted small" id="site-funnel-sub">Только заказы с сайта, которые видит Яндекс Метрика</p>
+        </div>
+        <div class="flow-summary" id="site-funnel-summary"></div>
+      </div>
+      <div class="flow" id="site-funnel-flow"></div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Конверсии по неделям</h2>
+        <p class="muted small" id="site-weeks-sub">Последние 26 недель, неделя с понедельника · у каждой конверсии своя шкала</p>
+      </div>
+      <div class="grid-3 small-multiples">
+        <div><div class="sm-title">C1 · визит → корзина</div><div class="chart chart-small" id="chart-c1"></div></div>
+        <div><div class="sm-title">C2 · корзина → оплата</div><div class="chart chart-small" id="chart-c2"></div></div>
+        <div><div class="sm-title">Оплата оформленных</div><div class="chart chart-small" id="chart-pay"></div></div>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Воронка по каналам <span class="muted" id="site-ch-period"></span></h2>
+        <p class="muted small">Канал — последний значимый источник визита по Метрике. Цвет конверсии: выше или ниже, чем по сайту в целом.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="channels reels site-ch" id="site-ch-table">
+          <thead>
+            <tr>
+              <th scope="col">Канал</th>
+              <th scope="col">Визиты</th>
+              <th scope="col">Корзины</th>
+              <th scope="col">Оформили</th>
+              <th scope="col">Оплатили</th>
+              <th scope="col">Оплачено, ₽</th>
+              <th scope="col" class="cv-h ckey">C1 · визит → корзина</th>
+              <th scope="col" class="cv-h ckey">C2 · корзина → оплата</th>
+              <th scope="col" class="cv-h">Оплата оформленных</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="muted small notes"><p><b>Воронка сайта.</b> Визиты → добавили в корзину → оформили заказ → оплатили. Лид — визит, в котором
+        добавили товар в корзину (цель Метрики «Ecommerce: добавление в корзину»). Оформили — заказ отправлен на сайте
+        (покупка в Метрике, оплаченная или нет). Оплатили — из этих оформлений оплачено в МоемСкладе (тот же номер заказа),
+        по дню оформления. C1 = корзины / визиты, C2 = оплатили / корзины, «Оплата оформленных» = оплатили / оформили
+        (сколько не доходит до оплаты), сквозная = оплатили / визиты. Корзину и оплату человек может сделать в разные
+        визиты, поэтому C2 — приблизительная. Только заказы сайта: ручные заказы менеджеров и заказы, которых нет
+        в Метрике (блокировщики рекламы), в воронку не входят, поэтому оплат в ней меньше, чем заказов в разделе «Итоги» вкладки
+        «Продажи». Данные Метрики — по вчерашний день, надежные с августа 2026.</p>
+    </footer>
+    </div>
+    </div>
+
+    <div class="tab-panel" id="tab-customers" data-panel="customers" role="tabpanel">
+    <p class="channel-note" id="cust-channel-note" hidden></p>
+    <section class="tiles tiles-4" aria-live="polite">
+      <div class="tile card"><div class="label"><span id="kpi-buyers-label">Покупатели</span> <span class="muted small" id="cust-period"></span></div><div class="value" id="kpi-buyers">—</div><div class="delta" id="kpi-buyers-delta"></div></div>
+      <div class="tile card"><div class="label">Новые</div><div class="value" id="kpi-new">—</div><div class="delta" id="kpi-new-delta"></div></div>
+      <div class="tile card"><div class="label">Повторные</div><div class="value" id="kpi-repeat">—</div><div class="delta" id="kpi-repeat-delta"></div></div>
+      <div class="tile card"><div class="label">Оплачено: новые и повторные</div><div class="rev-split" id="kpi-rev-split">—</div></div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Покупатели по месяцам</h2>
+        <p class="muted small" id="cust-chart-sub">Уникальные покупатели: новые (первая покупка в этом месяце) и вернувшиеся. До мая 2025 магазин был маленьким: 50–400 покупателей в месяц, новых 3–75, поэтому столбики почти не видны.</p>
+        <div class="legend" aria-hidden="true">
+          <span><i class="key s1"></i>Вернувшиеся</span>
+          <span><i class="key s2"></i>Новые</span>
+        </div>
+      </div>
+      <div class="chart chart-tall" id="chart-customers"></div>
+    </section>
+
+    <div class="grid-2 grid-cohort">
+      <section class="card">
+        <div class="chart-head">
+          <h2>Когорты: сколько возвращаются</h2>
+          <p class="muted small">Строка — месяц первой покупки. Столбец — через сколько месяцев. В ячейке — % покупателей когорты, купивших в том месяце.</p>
+        </div>
+        <div class="table-wrap cohort-wrap">
+          <table class="cohort" id="cohort-table"></table>
+        </div>
+      </section>
+      <section class="card">
+        <div class="chart-head">
+          <h2>Когда делают второй заказ</h2>
+          <p class="muted small" id="gap-sub">Покупатели, впервые купившие 1–2 года назад</p>
+        </div>
+        <div class="gap-bars" id="gap-bars"></div>
+      </section>
+    </div>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>LTV: сколько приносит покупатель</h2>
+        <p class="muted small" id="ltv-sub">Накопленная выручка на одного покупателя когорты через N месяцев после первой покупки</p>
+      </div>
+      <div class="tiles tiles-4 ltv-tiles" id="ltv-tiles"></div>
+      <div class="seg small-seg ltv-switch" role="radiogroup" aria-label="Что показать в таблице LTV">
+        <button type="button" role="radio" data-ltv="per" aria-checked="true">На одного покупателя</button>
+        <button type="button" role="radio" data-ltv="total" aria-checked="false">Вся когорта, нарастающим итогом</button>
+      </div>
+      <div class="table-wrap cohort-wrap">
+        <table class="cohort ltv" id="ltv-table"></table>
+      </div>
+    </section>
+
+    <footer class="muted small notes">
+      <p><b>Покупатели.</b> Один человек может быть заведен в МоемСкладе несколькими карточками, поэтому
+        покупателей склеиваем по зашифрованному телефону (если его нет — по email). Новый покупатель —
+        первая покупка за всю историю с 2019 года. Заказы без телефона и email (меньше 1% выручки)
+        в показатели покупателей не входят.</p>
+      <p><b>LTV.</b> Когорта — месяц первой покупки. LTV через N месяцев = вся выручка покупателей когорты
+        с первой покупки по месяц N включительно / число покупателей когорты (0 — месяц первой покупки).
+        Средние на плитках — взвешенные по числу покупателей, только по когортам с 2025 года и только
+        полностью прошедшие месяцы. Выручка — оплаты, без вычета возвратов и себестоимости.</p>
+    </footer>
+    </div>
+
+    <div class="tab-panel" id="tab-marketing" data-panel="marketing" role="tabpanel">
+    <nav class="seg subtabs" role="tablist" aria-label="Разделы маркетинга">
+      <a role="tab" href="#marketing/reels" data-sub="reels" aria-selected="true">Воронка Reels</a>
+      <a role="tab" href="#marketing/channels" data-sub="channels" aria-selected="false">Каналы</a>
+      <a role="tab" href="#marketing/posts" data-sub="posts" aria-selected="false">Публикации</a>
+      <a role="tab" href="#marketing/bonus" data-sub="bonus" aria-selected="false">Бонусы</a>
+    </nav>
+
+    <div class="subpanel" data-subpanel="reels">
+
+    <!-- reels funnel: one card, steps in a row, conversion on the arrow between steps -->
+    <section class="card flow-card" aria-live="polite">
+      <div class="flow-head">
+        <div class="chart-head">
+          <h2>Воронка Reels <span class="muted" id="reel-period"></span></h2>
+          <p class="muted small">На стрелках — конверсия из предыдущего шага и изменение к прошлому такому же периоду</p>
+        </div>
+        <div class="flow-summary" id="reel-summary"></div>
+      </div>
+      <div class="flow" id="reel-flow"></div>
+    </section>
+    <p class="muted small first-touch-note">По первому переходу (впервые пришли на сайт из бота ролика, купили позже по любой ссылке): <b id="kpi-reel-orders-first">—</b></p>
+
+    <!-- Telegram bot funnel: its own card, never summed with the Instagram bot above -->
+    <section class="card flow-card" id="tg-card" aria-live="polite">
+      <div class="flow-head">
+        <div class="chart-head">
+          <h2>Воронка ТГ-бота <span class="muted" id="tg-period"></span></h2>
+          <p class="muted small" id="tg-sub"></p>
+        </div>
+      </div>
+      <div class="flow" id="tg-flow"></div>
+      <div class="table-wrap tg-table">
+        <table class="channels" id="tg-table">
+          <thead>
+            <tr>
+              <th scope="col">Товар в ссылке из бота</th>
+              <th scope="col">Визиты</th>
+              <th scope="col">Заказы</th>
+              <th scope="col">Сайт → заказ</th>
+              <th scope="col">Выручка, ₽</th>
+              <th scope="col">Новые покупатели</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Ролики: бот → сайт → заказ</h2>
+        <p class="muted small" id="reel-sub">Каждый ролик отдельной строкой, новые сверху: кодовое слово и товар. Ролики с одной ссылкой собраны в одну строку, стрелка ее раскрывает. Заказы и выручка копятся, пока люди переходят по ссылке из бота.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="channels reels reel-sticky" id="reel-table">
+          <thead>
+            <tr class="group">
+              <th colspan="8"></th>
+              <th colspan="3" class="conv-group">Конверсии</th>
+            </tr>
+            <tr>
+              <th scope="col">Ролик</th>
+              <th scope="col">Кодовое слово / товар</th>
+              <th scope="col">Просмотры</th>
+              <th scope="col" title="Уникальные авторы комментариев с кодовым словом">Написали слово</th>
+              <th scope="col" title="Написали слово под роликом и есть в боте, плюс пришедшие с тегом ролика из директа и сторис">Пришли в бота</th>
+              <th scope="col" title="Переходы на сайт по ссылке из бота">Визиты</th>
+              <th scope="col">Заказы</th>
+              <th scope="col">Выручка, ₽</th>
+              <th scope="col" class="cv-h ckey" title="Пришли в бота / просмотры. При наведении на ячейку — доля написавших слово">C1 · просмотр → бот</th>
+              <th scope="col" class="cv-h ckey" title="Оплаченные заказы / пришли в бота. При наведении на ячейку — бот → сайт и сайт → заказ">C2 · бот → оплата</th>
+              <th scope="col" class="cv-h" title="Выручка / просмотры × 1 000">₽ на 1 000 просм.</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="muted small notes">
+      <p><b>Воронка ТГ-бота.</b> Считается отдельно от воронки Reels: там только ссылки Instagram-бота, здесь только ссылки ТГ-бота
+        (utm_source=telegram, метка bot_…). «Вошли в бота» — новые подписчики ТГ-бота в BotHelp. По товарам входы не делятся:
+        у всех подписчиков один тег. Один человек может быть и в Instagram-боте, и в ТГ-боте, поэтому складывать «Пришли в бота»
+        и «Вошли в бота» нельзя. Заказы и выручка — оплаченные заказы МоегоСклада с последним значимым переходом по ссылке бота.
+        Ссылки из гайда сюда не входят, они на вкладке «Каналы» в строке Telegram.</p>
+      <p><b>Воронка Reels.</b> Одна строка — один ролик или несколько роликов дня с одной ссылкой в боте. Кодовое слово берем из подписи ролика, товар — из тега BotHelp,
+        который стоит у написавших слово, а если тега нет, то из ссылки бота. «Написали слово» — уникальные авторы
+        комментариев с кодовым словом (или его первыми 4 буквами) под этим роликом; считаем с сентября 2026.
+        «Пришли в бота» — те же люди, найденные среди подписчиков BotHelp по зашифрованному ID Instagram, плюс пришедшие
+        с тегом ролика из директа и сторис. Имена и тексты не храним. Человек, написавший под двумя роликами, считается в обоих.
+        Визиты и заказы известны только по ссылке бота: ее находим по товару и дате. Если у нескольких роликов дня ссылка одна,
+        собираем эти ролики в одну строку: визиты и заказы по ней известны только вместе. «Без ролика» — то, что однозначно отнести нельзя.
+        Заказы и выручка — оплаченные заказы МоегоСклада, у которых последний значимый переход был по ссылке ролика.
+        «Первый переход» — заказы людей, чей самый первый визит на сайт был по ссылке из бота ролика. Покупки через другое
+        приложение (Telegram, MAX) Метрика с роликом связать не может, поэтому настоящий вклад роликов выше.</p>
+    </footer>
+    </div>
+
+    <div class="subpanel" data-subpanel="channels">
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Откуда пришли заказы <span class="muted" id="ch-period"></span></h2>
+        <p class="muted small" id="ch-sub">Оплаченные заказы МоегоСклада, канал по Яндекс Метрике (последний значимый переход)</p>
+      </div>
+      <div class="table-wrap">
+        <table class="channels" id="channel-table">
+          <thead>
+            <tr>
+              <th scope="col">Канал</th>
+              <th scope="col" class="share-col">Доля выручки</th>
+              <th scope="col">Выручка, ₽</th>
+              <th scope="col">К прошлому периоду</th>
+              <th scope="col">Заказы</th>
+              <th scope="col">Новые покупатели</th>
+              <th scope="col">Визиты</th>
+              <th scope="col">Конверсия в заказ</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Доля выручки по каналам, по месяцам</h2>
+        <p class="muted small">С июня 2026 (счетчик Метрики стоит с 21 мая) · текущий месяц неполный</p>
+      </div>
+      <div class="table-wrap cohort-wrap">
+        <table class="cohort mix" id="channel-months"></table>
+      </div>
+    </section>
+
+    <footer class="muted small notes">
+      <p><b>Instagram и WoolBox</b> раскрываются по клику: вид контента, а внутри — публикации (метка с датой) или товары
+        (у ссылок без даты, например мастер-классов). Лента WoolBox — метки post, feed и lenta.</p>
+      <p><b>Каналы.</b> Деньги и заказы берем из МоегоСклада, а Метрика только подсказывает, откуда пришел заказ
+        с сайта (по номеру заказа). Канал определяем по UTM-метке, а если ее нет, то по типу перехода
+        (поиск, прямой заход, соцсеть). «Менеджер (вручную)» — заказы, заведенные вручную, а не на сайте.
+        «Не определен» — заказ с сайта, которого нет в Метрике (блокировщик рекламы, отключенные cookies).
+        Конверсия — оплаченные заказы канала / визиты на сайт из этого канала, до последнего дня с данными Метрики.
+        Метрика не видит переход между встроенными браузерами Instagram и Telegram (у них разные cookies),
+        поэтому заказ человека, который пришел из ролика, а купил позже по ссылке из Telegram, засчитывается Telegram.</p>
+    </footer>
+    </div>
+
+    <div class="subpanel" data-subpanel="posts">
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Каналы публикаций <span class="muted" id="pub-period"></span></h2>
+        <p class="muted small">Посты, сторис и баннеры с датой в метке (utm_content), вышедшие в выбранный период. Внизу — ссылки без даты и мастер-классы (метка mk) за этот же период.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="channels" id="pub-channels">
+          <thead>
+            <tr>
+              <th scope="col">Канал</th>
+              <th scope="col">Публикаций</th>
+              <th scope="col">Визиты</th>
+              <th scope="col">Заказы</th>
+              <th scope="col" class="share-col">Выручка, ₽</th>
+              <th scope="col">На публикацию, ₽</th>
+              <th scope="col">Новые покупатели</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="table-head">
+        <div class="chart-head">
+          <h2>Какие публикации продают</h2>
+          <p class="muted small">Сортировка по выручке. Заказы копятся, пока люди переходят по ссылке.</p>
+        </div>
+        <button type="button" class="link" id="pub-toggle">Показать все</button>
+      </div>
+      <div class="table-wrap">
+        <table class="channels" id="pub-table">
+          <thead>
+            <tr>
+              <th scope="col">Дата</th>
+              <th scope="col">Канал</th>
+              <th scope="col">Тип</th>
+              <th scope="col">Товары (метка ссылки)</th>
+              <th scope="col">Визиты</th>
+              <th scope="col">Заказы</th>
+              <th scope="col">Конверсия</th>
+              <th scope="col" class="share-col">Выручка, ₽</th>
+              <th scope="col">Новые покупатели</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="muted small notes">
+      <p><b>Публикации.</b> Публикация — канал + метка utm_content с датой, например post_20261110_01
+        (пост), stories_…, banner_…. Один и тот же пост в MAX и Telegram — две строки. Заказы и выручка —
+        оплаченные заказы МоегоСклада, у которых последний значимый переход был по ссылке публикации.
+        Метки без даты («post», «skidki» и т. п.) и ссылка на мастер-классы («mk») — две нижние строки первой таблицы, за выбранный период (визиты по дню визита, заказы по дню заказа).</p>
+    </footer>
+    </div>
+
+    <div class="subpanel" data-subpanel="bonus">
+    <p class="muted small bonus-note" id="bonus-asof">Бонусная программа SamoSale.</p>
+
+    <section class="tiles tiles-4" aria-live="polite">
+      <div class="tile card"><div class="label">Участников программы</div><div class="value" id="bonus-members">—</div><div class="delta" id="bonus-members-sub"></div></div>
+      <div class="tile card"><div class="label">Вступили <span class="muted small" id="bonus-month-label"></span></div><div class="value" id="bonus-joined">—</div><div class="delta" id="bonus-joined-sub"></div></div>
+      <div class="tile card"><div class="label">Начислено бонусов за всё время</div><div class="value" id="bonus-deposited">—</div><div class="delta">1 бонус = 1 ₽ скидки</div></div>
+      <div class="tile card"><div class="label">Что стало с начисленными</div><div class="rev-split" id="bonus-split">—</div></div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Вступления в программу по неделям</h2>
+        <p class="muted small">Новые участники SamoSale, неделя с понедельника. Последняя неделя неполная.</p>
+      </div>
+      <div class="chart" id="chart-bonus-joins" data-label="Вступления в программу по неделям"></div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Скоро сгорят бонусы</h2>
+        <p class="muted small">Прогноз по правилам программы, точность ±1 день.</p>
+      </div>
+      <div class="expiring-kpis">
+        <div class="expiring-kpi">
+          <div class="label">Сгорит за 7 дней, бонусов</div>
+          <div class="value" id="expiring-7">—</div>
+          <div class="delta" id="expiring-7-sub"></div>
+          <div class="expiring-list" id="expiring-7-list"></div>
+        </div>
+        <div class="expiring-kpi">
+          <div class="label">Сгорит за 14 дней, бонусов</div>
+          <div class="value" id="expiring-14">—</div>
+          <div class="delta" id="expiring-14-sub"></div>
+          <div class="expiring-list" id="expiring-14-list"></div>
+        </div>
+      </div>
+      <h3 class="expiring-h">Бонусы по последнему дню действия</h3>
+      <div class="chart" id="chart-expiring" data-label="Бонусы по последнему дню действия"></div>
+      <h3 class="expiring-h">По числу покупок</h3>
+      <div class="table-wrap">
+        <table class="channels expiring-table" id="expiring-purchases">
+          <thead>
+            <tr><th scope="col" rowspan="2">Покупок у клиента</th><th scope="colgroup" colspan="2">За 7 дней</th><th scope="colgroup" colspan="2" class="win">За 14 дней</th></tr>
+            <tr><th scope="col">клиентов</th><th scope="col">бонусов</th><th scope="col" class="win">клиентов</th><th scope="col">бонусов</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <details class="expiring-more">
+        <summary>По сегментам SamoSale</summary>
+        <p class="muted small">Один клиент может быть в нескольких сегментах, складывать строки нельзя.</p>
+        <div class="table-wrap">
+        <table class="channels expiring-table" id="expiring-segments">
+          <thead>
+            <tr><th scope="col" rowspan="2">Сегмент</th><th scope="colgroup" colspan="2">За 7 дней</th><th scope="colgroup" colspan="2" class="win">За 14 дней</th></tr>
+            <tr><th scope="col">клиентов</th><th scope="col">бонусов</th><th scope="col" class="win">клиентов</th><th scope="col">бонусов</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      </details>
+      <p class="muted small" id="expiring-note"></p>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Рассылки SamoSale</h2>
+        <p class="muted small">Кто из получателей купил после рассылки. Это все их покупки, а не только благодаря рассылке: эффект виден только в сравнении с контрольной группой.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="channels" id="mailings">
+          <thead>
+            <tr>
+              <th scope="col">Рассылка</th>
+              <th scope="col" title="Людей в сегменте, а не доставленных сообщений">Получили</th>
+              <th scope="col">Купили за 7 дней</th>
+              <th scope="col">Купили за 30 дней</th>
+              <th scope="col">Контроль</th>
+              <th scope="col">Разница</th>
+              <th scope="col" title="Оплаченные заказы получателей за 30 дней">Выручка, ₽</th>
+              <th scope="col" title="По ежедневным снимкам, история с 1 декабря">Списано бонусов</th>
+              <th scope="col" title="Переходы по метке рассылки">Визиты</th>
+              <th scope="col">Заказы по ссылке</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Вторая покупка за 30 дней</h2>
+        <p class="muted small">Впервые купили в этом месяце и сделали второй оплаченный заказ в другой день, не позже чем через 30 дней. Доля — только по тем, у кого 30 дней уже прошли. Официальный запуск бонусов 15 ноября, поэтому ноябрь разбит на две части.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="channels" id="second-purchase">
+          <thead>
+            <tr>
+              <th scope="col">Месяц первой покупки</th>
+              <th scope="col">Группа</th>
+              <th scope="col">Впервые купили</th>
+              <th scope="col">Купили снова</th>
+              <th scope="col">Доля</th>
+              <th scope="col" title="30 дней с первой покупки еще не прошли">Еще ждем</th>
+              <th scope="col" title="Второй заказ в день первой покупки: сам по себе второй покупкой не считается">Два заказа в первый день</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Первое списание бонусов</h2>
+        <p class="muted small" id="first-spend-sum">—</p>
+        <p class="muted small" id="first-spend-days"></p>
+      </div>
+      <div class="table-wrap">
+        <table class="channels" id="first-spend">
+          <thead>
+            <tr>
+              <th scope="col">Покупок у участника</th>
+              <th scope="col">Начислили бонусы, чел.</th>
+              <th scope="col">Списали хотя бы раз, чел.</th>
+              <th scope="col">Доля списавших</th>
+              <th scope="col">Списано бонусов</th>
+              <th scope="col">Доля списанных</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2>Участники и остальные покупатели</h2>
+        <p class="muted small">Оплаченные заказы МоегоСклада по дате заказа. Участник — покупатель, сделавший заказ в день вступления или позже. Текущий месяц неполный.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="channels" id="bonus-compare">
+          <thead>
+            <tr>
+              <th scope="col">Месяц</th>
+              <th scope="col">Группа</th>
+              <th scope="col">Покупателей</th>
+              <th scope="col" class="share-col">Доля оплаченного</th>
+              <th scope="col">Оплачено, ₽</th>
+              <th scope="col">Заказов на покупателя</th>
+              <th scope="col">Средний чек, ₽</th>
+              <th scope="col">2+ заказа за месяц</th>
+              <th scope="col">Покупали раньше</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="chart-head">
+          <h2>Движение бонусов по дням</h2>
+          <p class="muted small">Разница между утренними загрузками: начислено, списано и сгорело за сутки.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="channels" id="bonus-days">
+            <thead>
+              <tr>
+                <th scope="col">Сутки до утра</th>
+                <th scope="col">Новых участников</th>
+                <th scope="col">Начислено</th>
+                <th scope="col">Списано</th>
+                <th scope="col">Сгорело</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="card">
+        <div class="chart-head">
+          <h2>Сегменты</h2>
+          <p class="muted small">Сегменты, созданные в кабинете SamoSale. Один участник может быть в нескольких.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="channels" id="bonus-segments">
+            <thead>
+              <tr>
+                <th scope="col">Сегмент</th>
+                <th scope="col">Участников</th>
+                <th scope="col">Покупали</th>
+                <th scope="col">Бонусов на счетах</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <footer class="muted small notes">
+      <p><b>Бонусы.</b> Данные SamoSale загружаются раз в день утром. API SamoSale отдает только итоги по каждому участнику
+        за всё время (начислено, списано, сгорело, на счету), без истории операций, поэтому движение по дням
+        считаем как разницу между ежедневными загрузками, начиная со 2 декабря 2026. Привязать бонусы к конкретному
+        заказу нельзя: SamoSale хранит чеки под своими номерами.</p>
+      <p><b>Сгорание.</b> Правила от маркетинга: приветственные 300 — 14 дней (вступившим до 15 ноября, по факту сгораний, около 30),
+        кэшбэк — 30 дней, ко дню рождения и индивидуальные — 7 дней. Списываются сначала более старые бонусы. Даты начислений до 1 декабря
+        восстановлены по дате вступления, чекам и заказам МоегоСклада, с 1 декабря — по ежедневным загрузкам.
+        Давно не заказывали — покупали раньше, последняя покупка 21 день назад или давнее.
+        Сегменты пересекаются: один клиент может быть в нескольких.</p>
+      <p><b>Рассылки.</b> Списка рассылок в API SamoSale нет, поэтому собираем его из сегментов («Рассылка 10.12 Канберра», «Рассылка 10.12 контроль»,
+        «Авто 14 дней») и меток в ссылках (utm_source=samosale). Покупки — оплаченные заказы МоегоСклада; если время отправки неизвестно, со следующего дня.
+        Получивший две рассылки учтен в обеих, складывать строки нельзя. Одна и та же группа до рассылки показана для ориентира: это не эффект рассылки.</p>
+      <p><b>Вторая покупка.</b> Первая покупка — первый оплаченный заказ в МоемСкладе. До августа 2026 заказов там мало,
+        поэтому часть давних клиентов выглядит новыми и доля завышена, в сентябре сильнее, чем позже.
+        Участник — вступил в программу не позже дня первой покупки.</p>
+      <p><b>Сравнение с остальными.</b> Участников находим среди покупателей МоегоСклада по зашифрованному номеру телефона
+        (сами номера не хранятся). Участниками чаще становятся те, кто и так покупает регулярно, поэтому разница
+        в числе заказов показывает, кто пользуется программой, но не доказывает, что покупать чаще их заставили бонусы.</p>
+    </footer>
+    </div>
+
+    </div>
+
+    <!-- Social networks: web/social.js, sql/mart/039_social.sql -->
+    <div class="tab-panel" id="tab-social" data-panel="social" role="tabpanel" hidden>
+    <section class="social-top">
+      <div class="social-kpis">
+        <div class="card hero"><div class="label">Просмотры всех площадок <span id="soc-label"></span></div>
+          <div class="hero-value" id="soc-views">—</div><div class="delta" id="soc-views-note"></div>
+          <ul class="social-split" id="soc-views-list"></ul></div>
+        <div class="card tile"><div class="label" id="soc-reach-label">Охват</div>
+          <div class="value" id="soc-reach">—</div><div class="delta" id="soc-reach-note"></div></div>
+      </div>
+      <div class="card">
+        <div class="chart-head"><h2 id="soc-chart-title">Охват по месяцам</h2>
+          <p class="muted small">Уникальные зрители за месяц, тысяч человек. Светлый столбец — месяц еще идет.</p></div>
+        <div class="chart" id="chart-social-reach" data-label="Суммарный охват площадок по месяцам"></div>
+      </div>
+    </section>
+
+    <section class="tiles tiles-4">
+      <div class="card tile"><div class="label">Прирост подписчиков</div><div class="value" id="soc-growth">—</div><div class="delta" id="soc-growth-note"></div></div>
+      <div class="card tile"><div class="label">Переходы на сайт</div><div class="value" id="soc-visits">—</div><div class="delta" id="soc-visits-note"></div></div>
+      <div class="card tile"><div class="label">Реакции</div><div class="value" id="soc-likes">—</div><div class="delta" id="soc-likes-note"></div></div>
+      <div class="card tile"><div class="label">Комментарии</div><div class="value" id="soc-comments">—</div><div class="delta" id="soc-comments-note"></div></div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head"><h2>Площадки</h2>
+        <p class="muted small">«Нет данных» и прочерк — площадка не отдает показатель или еще не подключена. Это не ноль.</p></div>
+      <div class="table-wrap">
+        <table class="channels social-table" id="soc-table">
+          <thead>
+            <tr><th></th><th colspan="3" class="grp-start">Охват и просмотры</th><th colspan="3" class="grp-start">Вышло</th><th colspan="2" class="grp-start">Подписчики</th><th colspan="4" class="grp-start">Реакция аудитории</th><th colspan="2" class="grp-start">Переходы по UTM</th></tr>
+            <tr><th scope="col">Площадка</th><th scope="col" class="grp-start">Охват</th><th scope="col">К прошлому</th><th scope="col">Просмотры</th>
+              <th scope="col" class="grp-start">Посты</th><th scope="col">Видео</th><th scope="col">Сторис</th>
+              <th scope="col" class="grp-start">На конец</th><th scope="col">Прирост</th>
+              <th scope="col" class="grp-start">Реакции</th><th scope="col">Комментарии</th><th scope="col">Сохранения</th><th scope="col">Репосты</th>
+              <th scope="col" class="grp-start">Сайт пряжи</th><th scope="col">WoolBox</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="table-head">
+        <div class="chart-head"><h2>Публикации</h2>
+          <p class="muted small">Вышли в выбранный период. Цифры накоплены с момента выхода. Сначала самые просматриваемые, порядок меняется по клику на заголовок.</p></div>
+        <button type="button" class="link" id="soc-posts-toggle" hidden></button>
+      </div>
+      <div class="seg small-seg" id="soc-filter" role="radiogroup" aria-label="Площадка"></div>
+      <div class="table-wrap">
+        <table class="channels" id="soc-posts">
+          <thead><tr><th scope="col">Дата</th><th scope="col">Публикация</th><th scope="col">Просмотры</th><th scope="col">Охват</th><th scope="col">Реакции</th><th scope="col">Комментарии</th><th scope="col">Сохранения</th><th scope="col">Репосты</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="muted small notes">
+      <p><b>Охват</b> — уникальные зрители за весь период сразу, как их посчитала сама площадка. Охваты дней и постов не складываем. Он есть за календарный месяц, текущий месяц и последние 30 дней. Instagram считает охват не больше чем за 30 дней, поэтому в месяце из 31 дня последний день не входит. Сейчас охват дает только Instagram. Когда добавятся другие, появится сумма, и один человек сможет посчитаться в ней несколько раз.</p>
+      <p><b>Просмотры и реакции.</b> Instagram, YouTube и Telegram: все, что набрал аккаунт за период, включая старые публикации. Telegram хранит дневную статистику около трех месяцев, у нас она с 21 сентября 2026. YouTube отдает дни с опозданием на 2–3 дня. ВК: счетчики постов, вышедших в период, свежие посты еще набирают просмотры. Поэтому площадки между собой напрямую не сравниваем.</p>
+      <p><b>Подписчики.</b> Со звездочкой — расчет: сегодняшнее число минус подписки и плюс отписки после этой даты. YouTube округляет число подписчиков до сотен, прирост точный. Историю остальных площадок копим с дня подключения.</p>
+      <p><b>Сторис</b> живут сутки, поэтому считаем их с дня подключения. Комментарии к сторис — это ответы на них.</p>
+      <p><b>Переходы</b> — визиты на сайт пряжи по ссылкам с меткой площадки, данные Метрики. В Telegram вместе канал и бот.</p>
+    </footer>
+    </div>
+
+    <!-- Products: sub-tabs «Товары», «Закупки», «Конкуренты»; web/products.js, sql/mart/036_assortment.sql -->
+    <div class="tab-panel" id="tab-products" data-panel="products" role="tabpanel" hidden>
+    <nav class="seg subtabs" role="tablist" aria-label="Разделы товаров">
+      <a role="tab" href="#products/goods" data-sub="goods" aria-selected="true">Товары</a>
+      <a role="tab" href="#products/purchases" data-sub="purchases" aria-selected="false">Закупки</a>
+      <a role="tab" href="#products/competitors" data-sub="competitors" aria-selected="false">Конкуренты</a>
+    </nav>
+
+    <div class="subpanel" data-subpanel="goods">
+    <div class="prod-controls">
+      <div class="seg" id="prod-brand" role="radiogroup" aria-label="Бренд"></div>
+      <span class="muted small">Свободный остаток на «Основном складе», Wildberries серым отдельно</span>
+    </div>
+    <section class="prod-modes" id="prod-modes" aria-label="Что показать"></section>
+    <section class="card">
+      <div class="table-head">
+        <div>
+          <h2 id="prod-list-title"></h2>
+          <p class="muted small" id="prod-list-sub"></p>
+        </div>
+        <div class="prod-tools">
+          <div class="seg small-seg" id="prod-period" role="radiogroup" aria-label="Период"></div>
+          <input type="search" class="pick-input" id="prod-search" placeholder="Артикул, цвет или состав" aria-label="Поиск артикула, цвета или состава">
+        </div>
+      </div>
+      <div class="table-wrap"><table class="prod" id="prod-table"></table></div>
+    </section>
+    <footer class="muted small notes">
+      <p><b>Остаток</b> — свободный остаток «Основного склада» МоегоСклада: остаток минус резерв. Склад Wildberries
+        показан серым отдельно, на сайте его не продать. Кг: штуки умножаем на вес мотка (вкладка «Артикулы» таблицы закупок,
+        иначе поле «Вес» в МоемСкладе).</p>
+      <p><b>Продажи</b> — оплаченные заказы МоегоСклада без отмен и возвратов. <b>Новинка</b> — первое оприходование артикула
+        было не раньше 90 дней назад. <b>Хватит, дн</b> — остаток, деленный на средние продажи в день за 90 дней.</p>
+      <p><b>Точно повторить.</b> Старт — первое оприходование за последний год, стартовая партия — все, что пришло за 30 дней
+        после него. Считаем, за сколько дней с этой даты продали половину стартовой партии. Партии меньше 30 кг не берем.</p>
+      <p><b>Кластеры.</b> Состав артикула (вкладка «Артикулы» таблицы закупок) сравниваем с ключевыми словами справочника
+        «Составы»: первый подошедший кластер сверху вниз. Справочник можно править, порядок строк важен.
+        Другие названия одного артикула в МоемСкладе («Kitty», «Китти 250») пишем в колонку «Другие названия» вкладки «Артикулы».</p>
+    </footer>
+    </div>
+
+    <div class="subpanel" data-subpanel="purchases" hidden>
+    <section class="tiles tiles-3" id="pur-tiles" aria-live="polite"></section>
+    <section class="card">
+      <div class="table-head">
+        <div>
+          <h2>Поставки ДИАЛ с начала года</h2>
+          <p class="muted small" id="pur-count"></p>
+          <p class="small"><b>*</b> себестоимость пока без учета логистики. Без звездочки: логистика уже внутри</p>
+        </div>
+        <div class="prod-tools">
+          <div class="seg small-seg" id="pur-status" role="radiogroup" aria-label="Статус"></div>
+          <input type="search" class="pick-input" id="pur-search" placeholder="Номер поставки или артикул" aria-label="Поиск поставки или артикула">
+        </div>
+      </div>
+      <div class="table-wrap"><table class="prod" id="pur-table"></table></div>
+    </section>
+    <section class="card">
+      <div class="table-head">
+        <div>
+          <h2>Что закупать к сезону</h2>
+          <p class="muted small">Весной закупаем летние составы, осенью весенние, летом зимние. Сравниваем продажи прошлого сезона
+            с остатком и тем, что уже в пути. Месяцы закупки и продаж — справочник «Составы» таблицы закупок</p>
+        </div>
+      </div>
+      <div class="table-wrap"><table class="prod" id="pur-season"></table></div>
+    </section>
+    <section class="card">
+      <div class="table-head">
+        <div>
+          <h2>Посчитать себестоимость</h2>
+          <p class="muted small">Суммы в рублях, уже отнесенные на партию. Расхода, которого нет, оставьте пустым</p>
+        </div>
+      </div>
+      <div class="calc">
+        <label>Вес, кг<input type="text" inputmode="decimal" id="calc-kg" class="pick-input"></label>
+        <label>Товар, ₽<input type="text" inputmode="decimal" id="calc-goods" class="pick-input"></label>
+        <label>Доставка, ₽<input type="text" inputmode="decimal" id="calc-delivery" class="pick-input"></label>
+        <label>Таможня, ₽<input type="text" inputmode="decimal" id="calc-customs" class="pick-input"></label>
+        <label>Услуги ДИАЛ, ₽<input type="text" inputmode="decimal" id="calc-dial" class="pick-input"></label>
+        <div class="calc-result" id="calc-result" aria-live="polite"></div>
+      </div>
+    </section>
+    <footer class="muted small notes">
+      <p><b>Откуда данные.</b> Позиции, номера поставок ДИАЛ, цена в юанях, логистика и себестоимость — таблица
+        «Закупки SKY WOOL», ее ведет Таня. Себес = цена в валюте × средний курс оплаты + логистика на кг.
+        Пока логистики нет, себес считается без нее и отмечен звездочкой. Нет курса оплаты: себес пустой.</p>
+      <p><b>Статус.</b> «Получен» — есть оприходование в МоемСкладе или «Пришло, кг» в таблице, дата — последний приход.
+        Для заказов в пути дата прихода берется из колонки «Ожидаем приход»; если ее нет, считаем примерно: дата заказа
+        плюс обычный срок поставки этого поставщика (медиана по прошлым партиям), с пометкой «примерно».
+        Если дата прошла, а товара нет, статус «Срок уточняется».</p>
+      <p><b>К сезону.</b> «Не хватит» = продажи наших артикулов этого состава в месяцы сезона за последний год минус
+        свободный остаток и то, что в пути. Это ориентир для заказа, а не план.</p>
+    </footer>
+    </div>
+
+    <div class="subpanel" data-subpanel="competitors" hidden>
+    <section class="card">
+      <div class="table-head">
+        <div>
+          <h2>Где виден интерес</h2>
+          <p class="muted small">Пряжа конкурентов с сигналом спроса: повторный предзаказ, распродали цвет, ждут поступления.
+            Рядом наша цена и что у нас есть в том же составе</p>
+        </div>
+      </div>
+      <div class="table-wrap"><table class="prod" id="comp-signals"></table></div>
+    </section>
+    <section class="card">
+      <div class="table-head">
+        <div>
+          <h2>Составы и цены конкурентов</h2>
+          <p class="muted small" id="comp-count"></p>
+        </div>
+        <div class="seg small-seg" id="comp-shop" role="radiogroup" aria-label="Магазин"></div>
+      </div>
+      <div class="table-wrap"><table class="prod" id="comp-table"></table></div>
+    </section>
+    <footer class="muted small notes">
+      <p><b>Откуда данные сейчас.</b> Лист «Конкуренты» таблицы закупок: магазин, пряжа, состав, метраж, цена за 100 г,
+        предложение и сигнал интереса. Первые строки перенесены из макета, их стоит проверить. Обновляется каждую ночь.</p>
+      <p><b>Что можно добавить.</b> Каталоги магазинов: раз в неделю сохранять карточки одних и тех же товаров — цену, состав
+        и остаток по цветам, тогда видно, что у конкурента раскупают. Telegram-каналы и эфиры магазинов: старты, повторные
+        предзаказы, распродажи, с датой и ссылкой. Для этого нужен список магазинов и каналов, за которыми следим.</p>
+      <p><b>Как читать.</b> Сигнал сильнее, когда он повторяется в разные даты или в нескольких источниках. Падение остатка
+        у конкурента — не всегда продажи: это может быть резерв или пересчет.</p>
+    </footer>
+    </div>
+    </div>
+
+    <!-- P&L: rows reach the page only for mart.finance_users (RLS), the code itself holds no figures -->
+    <div class="tab-panel" id="tab-pnl" data-panel="pnl" role="tabpanel" hidden>
+    <div class="pnl-controls">
+      <div class="seg pnl-months" id="pnl-months" role="radiogroup" aria-label="Месяц отчета"></div>
+      <div class="seg small-seg" role="radiogroup" aria-label="Вид отчета">
+        <button type="button" role="radio" data-pnl-view="month" aria-checked="true">Один месяц</button>
+        <button type="button" role="radio" data-pnl-view="all" aria-checked="false">Все месяцы</button>
+      </div>
+    </div>
+
+    <section class="card pnl-hero" id="pnl-hero" aria-live="polite"></section>
+
+    <section class="card pnl-statement">
+      <div class="table-head">
+        <div>
+          <h2 id="pnl-title">Отчет о прибылях и убытках</h2>
+          <p class="muted small" id="pnl-sub"></p>
+        </div>
+        <button type="button" class="link" id="pnl-toggle">Раскрыть подстатьи</button>
+      </div>
+      <div class="table-wrap">
+        <table class="pnl" id="pnl-table"></table>
+      </div>
+    </section>
+
+    <section class="card pnl-auto" id="pnl-auto-card" hidden>
+      <div class="table-head">
+        <div>
+          <h2 id="pnl-auto-title">Авторасчет и финдир</h2>
+          <p class="muted small" id="pnl-auto-sub"></p>
+        </div>
+      </div>
+      <p class="pnl-review" id="pnl-review"></p>
+      <div class="table-wrap">
+        <table class="pnl pnl-autotab" id="pnl-auto"></table>
+      </div>
+    </section>
+
+    <footer class="muted small notes">
+      <p><b>Факт.</b> Закрытые месяцы — таблица финдира «ФИН.УЧЕТ»: статьи с листа «Прибыль», суммы с листа «ДДС»
+        по интернет-магазину и Wildberries вместе. Выручка WB — как у финдира, похоже, уже за вычетом комиссии WB.
+        Проценты по депозитам и расходы на приложение не входят. Дивиденды и оплата поставщикам — по всей компании.
+        Копия обновляется каждую ночь, в таблицу финдира мы ничего не пишем. Месяц считаем закрытым,
+        когда он закончился и в нем заполнены оплата от клиента и себестоимость.</p>
+      <p><b>Авторасчет.</b> Текущий месяц: факт на сегодня, без прогноза. Для закрытых месяцев рядом есть сверка с финдиром.
+        Считаем по методу финдира без ее участия, с октября 2026.
+        Оплата от клиента и себестоимость — МойСклад. Расходы — выписки ВТБ по месяцу начисления: аренда,
+        оплаченная после 20-го, — за следующий месяц, зарплата 1–15 числа — за прошлый, предоплаты делятся на месяцы.
+        ФОТ ВБ — «Статистика выплат Суровка» без ПЭК. Работа мастеров, съемки, наличные расходы — таблица
+        «Расходы Офиса». Налог — 13% от оплат клиентов и WB. Платежи, которые правила не распознали,
+        попадают в таблицу «ОПиУ: разбор платежей»: там выбирают статью, и со следующего обновления она учитывается.
+        Проценты по депозиту в выручку не входят. Зарплата, выплаченная не со счета ВТБ, сюда не попадает.</p>
+    </footer>
+    </div>
+  </main>
+
+  <div class="tooltip" id="tooltip" role="status" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
